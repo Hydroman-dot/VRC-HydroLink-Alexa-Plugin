@@ -11,6 +11,19 @@ const string skillToken = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb
 string settingsPath = Path.GetTempFileName();
 var host = new TestHost();
 
+var defaultPath = settingsPath + ".json";
+try
+{
+    Settings.CreateDefaultIfMissing(defaultPath);
+    var config = Settings.Load(defaultPath);
+    Check(config.Backend == "mock" && config.Ha is { AllowPhysicalMotion: false } && config.Skill is null,
+        "First start must default to simulation with physical movement disabled");
+    var original = File.ReadAllText(defaultPath);
+    Settings.CreateDefaultIfMissing(defaultPath);
+    Check(File.ReadAllText(defaultPath) == original, "Existing configuration and token must be preserved");
+}
+finally { File.Delete(defaultPath); }
+
 using (var mock = new MockThreadmill())
 {
     var client = new ClientSettings(haToken, ["AutoWalkOn", "AutoWalkOff", "SetTargetSpeed", "SetSpeedLimit", "BeltStop"]);

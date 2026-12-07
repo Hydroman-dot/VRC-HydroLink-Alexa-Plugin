@@ -1,17 +1,12 @@
-# HydroLink Alexa 0.1.1
+# HydroLink Alexa 0.1.2
 
 Separates Windows-Plugin für HydroLink ab 0.17.2 (Plugin-API 1). Enthält eine Simulation für die Einrichtung auf dem Raspberry Pi 5 und einen Bus-Adapter für die gemeinsame VRTI-Steuerung im Threadmill-Modul.
 
 ## Plugin auf dem Windows-PC starten
 
-1. Das Release-ZIP `hydro.alexa-0.1.1.zip` unter **Plugins → Verwaltung** importieren und HydroLink neu starten. Wer 0.1.0 bereits installiert hat, importiert dieses Paket einmalig, damit HydroLink den GitHub-Updatekanal kennt. Danach findet **Updates prüfen** neuere stabile Releases im [Plugin-Repository](https://github.com/Hydroman-dot/VRC-HydroLink-Alexa-Plugin/releases/latest).
-2. `hydro.alexa.example.json` als `%LOCALAPPDATA%/VRC HydroLink/hydro.alexa.json` speichern. Für `ha.token` in PowerShell einen zufälligen Token erzeugen:
-
-   ```powershell
-   [Convert]::ToHexString([System.Security.Cryptography.RandomNumberGenerator]::GetBytes(32))
-   ```
-
-3. Plugin freigeben und starten. Nach Änderungen an der JSON-Datei das Plugin neu starten. `backend: "mock"` liefert gekennzeichnete simulierte Antworten und speichert AutoWalk bis zum Plugin-Neustart. Der Plugin-Listener liegt auf `127.0.0.1:48261`.
+1. Über **Plugins → Verwaltung** die GitHub-Adresse `Hydroman-dot/VRC-HydroLink-Alexa-Plugin` hinzufügen oder nach Updates suchen. Nach der Installation HydroLink neu starten.
+2. Plugin freigeben und starten. Bei der ersten Ausführung erstellt es `%LOCALAPPDATA%/VRC HydroLink/hydro.alexa.json` mit einem zufälligen HA-Token. Eine vorhandene Konfiguration wird weiterverwendet.
+3. Nach Änderungen an der JSON-Datei das Plugin neu starten. `backend: "mock"` liefert gekennzeichnete simulierte Antworten und speichert AutoWalk bis zum Plugin-Neustart. Der Plugin-Listener liegt auf `127.0.0.1:48261`.
 
 Test lokal in PowerShell nach Setzen von `$haToken` aus der JSON-Datei:
 

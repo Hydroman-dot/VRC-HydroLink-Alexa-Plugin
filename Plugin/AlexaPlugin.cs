@@ -19,6 +19,31 @@ internal sealed record ClientSettings(string Token, string[] Allowed, bool Allow
 
 internal sealed record Settings(int Port, string Backend, ClientSettings? Ha, ClientSettings? Skill)
 {
+    internal static void CreateDefaultIfMissing(string path)
+    {
+        if (File.Exists(path))
+            return;
+
+        Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+        var defaults = new Settings(48261, "mock",
+            new ClientSettings(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
+                ["AutoWalkOn", "AutoWalkOff", "GetAutoWalkSettings"]), null);
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporary, JsonSerializer.Serialize(defaults, new JsonSerializerOptions(VoiceServer.Json)
+            {
+                WriteIndented = true
+            }));
+            try { File.Move(temporary, path); }
+            catch (IOException) when (File.Exists(path)) { }
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+    }
+
     internal static Settings Load(string path)
     {
         var settings = JsonSerializer.Deserialize<Settings>(File.ReadAllText(path), VoiceServer.Json)
@@ -59,9 +84,7 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
         cancellationToken.ThrowIfCancellationRequested();
         var path = configurationPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
             "VRC HydroLink", "hydro.alexa.json");
-        if (!File.Exists(path))
-            throw new FileNotFoundException("Alexa-Konfiguration fehlt. Siehe Setup im Begleitpaket.", path);
-
+        Settings.CreateDefaultIfMissing(path);
         settings = Settings.Load(path);
         listener.Prefixes.Add($"http://127.0.0.1:{settings.Port}/");
         try
