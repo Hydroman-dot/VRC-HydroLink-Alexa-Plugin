@@ -2,7 +2,7 @@
   "id": "hydro.alexa",
   "name": "HydroLink Alexa",
   "assembly": "HydroLink.Alexa.dll",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "apiVersion": 1,
   "minimumHydroLinkVersion": "0.17.2",
   "requiresOsc": false,

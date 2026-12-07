@@ -1,4 +1,5 @@
 using System.Net;
+using System.IO;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -12,7 +13,12 @@ public sealed class AlexaPlugin : IHydroLinkPlugin
     public string Id => "hydro.alexa";
     public string Name => "HydroLink Alexa";
     public int ApiVersion => 1;
-    public void Configure(IPluginContext context) => context.Register(new VoiceServer(context));
+    public void Configure(IPluginContext context)
+    {
+        var server = new VoiceServer(context);
+        context.Register(server);
+        context.RegisterPage(new PluginPage(Name, () => new AlexaPage(server)));
+    }
 }
 
 internal sealed record ClientSettings(string Token, string[] Allowed, bool AllowPhysicalMotion = false);
@@ -78,12 +84,15 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
     private IThreadmill? backend;
     public string Id => "hydro.alexa.http";
     public ComponentKind Kind => ComponentKind.Service;
+    internal string ConfigurationPath => configurationPath ?? Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VRC HydroLink", "hydro.alexa.json");
+    internal (string Backend, int Port)? RunningEndpoint => listener.IsListening && settings is { } active
+        ? (active.Backend, active.Port) : null;
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
         cancellationToken.ThrowIfCancellationRequested();
-        var path = configurationPath ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "VRC HydroLink", "hydro.alexa.json");
+        var path = ConfigurationPath;
         Settings.CreateDefaultIfMissing(path);
         settings = Settings.Load(path);
         listener.Prefixes.Add($"http://127.0.0.1:{settings.Port}/");

@@ -16,7 +16,7 @@ jobs:
         run: |
           dotnet build Tests/Alexa.Tests.csproj -c Release
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          dotnet Tests/bin/Release/net8.0/Alexa.Tests.dll --unit-only
+          dotnet Tests/bin/Release/net8.0-windows/Alexa.Tests.dll --unit-only
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
       - name: Package and publish
         shell: pwsh
@@ -24,7 +24,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           $ErrorActionPreference = 'Stop'
-          $output = 'Plugin/bin/Release/net8.0'
+          $output = 'Plugin/bin/Release/net8.0-windows'
           $manifest = Get-Content "$output/plugin.json" -Raw | ConvertFrom-Json
           if ($manifest.gitHubRepository -cne $env:GITHUB_REPOSITORY) { throw 'Incorrect release repository' }
           $assembly = $manifest.assembly

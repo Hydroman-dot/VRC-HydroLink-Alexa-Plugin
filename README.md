@@ -1,4 +1,4 @@
-# HydroLink Alexa 0.1.2
+# HydroLink Alexa 0.1.3
 
 Separates Windows-Plugin für HydroLink ab 0.17.2 (Plugin-API 1). Enthält eine Simulation für die Einrichtung auf dem Raspberry Pi 5 und einen Bus-Adapter für die gemeinsame VRTI-Steuerung im Threadmill-Modul.
 
@@ -7,6 +7,8 @@ Separates Windows-Plugin für HydroLink ab 0.17.2 (Plugin-API 1). Enthält eine 
 1. Über **Plugins → Verwaltung** die GitHub-Adresse `Hydroman-dot/VRC-HydroLink-Alexa-Plugin` hinzufügen oder nach Updates suchen. Nach der Installation HydroLink neu starten.
 2. Plugin freigeben und starten. Bei der ersten Ausführung erstellt es `%LOCALAPPDATA%/VRC HydroLink/hydro.alexa.json` mit einem zufälligen HA-Token. Eine vorhandene Konfiguration wird weiterverwendet.
 3. Nach Änderungen an der JSON-Datei das Plugin neu starten. `backend: "mock"` liefert gekennzeichnete simulierte Antworten und speichert AutoWalk bis zum Plugin-Neustart. Der Plugin-Listener liegt auf `127.0.0.1:48261`.
+
+Der Reiter **HydroLink Alexa** zeigt den laufenden Modus, den lokalen HTTP-Endpunkt und den Pfad zur Konfiguration. Das Token bleibt in der Konfigurationsdatei.
 
 Test lokal in PowerShell nach Setzen von `$haToken` aus der JSON-Datei:
 
@@ -35,5 +37,5 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:48261/v1/ha/commands' -Method Post `
 
 - Der Build verwendet den MIT-lizenzierten SDK-Vertrag aus HydroLinks öffentlichem Repository. Das Installations-ZIP enthält das Plugin; der HydroLink-Host stellt seine eigene SDK-DLL bereit.
 - Die Testanbindung ist sofort konfigurierbar. Für das echte Band muss Threadmill den in [API.md](API.md) beschriebenen Bus-Vertrag bereitstellen. Erst dann `backend` auf `threadmill` ändern. Ein fehlender Adapter führt zu einem Timeout. Es gibt keinen automatischen Wechsel auf simulierte Ergebnisse.
-- Build: `dotnet build Tests/Alexa.Tests.csproj -c Release -m:1`. Tests: `dotnet Tests/bin/Release/net8.0/Alexa.Tests.dll --unit-only`. Ohne `--unit-only` kommt ein HTTP-Smoke-Test über Windows HTTP.sys dazu. Dieser benötigt eine Umgebung, die HTTP.sys-Listener zulässt.
+- Build: `dotnet build Tests/Alexa.Tests.csproj -c Release -m:1`. Tests: `dotnet Tests/bin/Release/net8.0-windows/Alexa.Tests.dll --unit-only`. Ohne `--unit-only` kommt ein HTTP-Smoke-Test über Windows HTTP.sys dazu. Dieser benötigt eine Umgebung, die HTTP.sys-Listener zulässt.
 - Geprüft wurden Simulation, Wiederholbarkeit, Freigaben, Band-Sperre, Bus-Antwort und fehlende Bus-Antwort. HTTP.sys meldete in der Ausführungsumgebung einen ungültigen Handle. Der Test mit dem HydroLink-Host, deinem Pi, Alexa und dem realen Laufband steht aus.
