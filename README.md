@@ -1,6 +1,6 @@
-# HydroLink Alexa 0.1.4
+# HydroLink Alexa 0.1.5
 
-Separates Windows-Plugin für HydroLink ab 0.17.9 (Plugin-API 1). Enthält eine Simulation für die Einrichtung auf dem Raspberry Pi 5 und einen Bus-Adapter für die gemeinsame VRTI-Steuerung im Threadmill-Modul.
+Separates Windows-Plugin für HydroLink (Plugin-API 1). Der Testmodus läuft ab 0.17.6. Livebetrieb benötigt die VRTI-Schnittstelle aus HydroLink 0.17.9. Der dortige Installer akzeptiert als Manifest-Mindestversion höchstens 0.17.6. Die tatsächliche Verfügbarkeit der VRTI-Schnittstelle wird beim Start des Livebetriebs geprüft.
 
 ## Plugin auf dem Windows-PC starten
 

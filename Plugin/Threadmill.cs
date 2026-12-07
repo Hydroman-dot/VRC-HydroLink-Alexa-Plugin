@@ -15,12 +15,20 @@ internal sealed class BusThreadmill : IThreadmill
 {
     private const string RawTopic = "provider/VRTI/raw";
     private readonly IDataBus bus;
+    private readonly Func<IDataBus, string, object?, Guid?, string> execute;
     private readonly IDisposable subscription;
     private readonly ConcurrentDictionary<Guid, TaskCompletionSource<Reply>> pending = new();
 
     public BusThreadmill(IDataBus bus)
     {
         this.bus = bus;
+        // The installer in 0.17.9 still caps the manifest minimum at 0.17.6.
+        // Load the optional SDK method only when the live backend is selected.
+        var method = typeof(IDataBus).Assembly.GetType("HydroLink.Sdk.Vrti")?.GetMethod(
+            "Execute", [typeof(IDataBus), typeof(string), typeof(object), typeof(Guid?)]);
+        if (method is null)
+            throw new InvalidOperationException("VRTI-Livebetrieb benötigt HydroLink 0.17.9 oder neuer.");
+        execute = method.CreateDelegate<Func<IDataBus, string, object?, Guid?, string>>();
         subscription = bus.Subscribe(RawTopic, Receive);
     }
 
@@ -65,7 +73,7 @@ internal sealed class BusThreadmill : IThreadmill
             string message;
             try
             {
-                message = Vrti.Execute(bus, command, payload.ValueKind == JsonValueKind.Null ? null : payload, id);
+                message = execute(bus, command, payload.ValueKind == JsonValueKind.Null ? null : payload, id);
             }
             catch (InvalidOperationException ex)
             {
