@@ -29,14 +29,14 @@ internal static class Commands
         ["GetHistoricMonthlyStats"] = new("GetHistoricMonthlyStats", DateRange),
         ["GetHistoricDailyStats"] = new("GetHistoricDailyStats", DateRange),
         ["GetHistoricSessions"] = new("GetHistoricSessions", DateRange),
-        ["BeltStop"] = new("SetTargetSpeed", Empty)
+        ["BeltStart"] = new("Start", v => Number(v, 0.01, 6)),
+        ["BeltStop"] = new("Stop", Empty)
     };
 
     internal static JsonElement Normalize(string command, JsonElement payload) => command switch
     {
         "AutoWalkOn" => JsonSerializer.SerializeToElement(true),
         "AutoWalkOff" => JsonSerializer.SerializeToElement(false),
-        "BeltStop" => JsonSerializer.SerializeToElement(0),
         _ => payload.ValueKind == JsonValueKind.Undefined ? JsonSerializer.SerializeToElement<object?>(null) : payload
     };
 

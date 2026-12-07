@@ -1,6 +1,6 @@
-# HydroLink Alexa 0.1.3
+# HydroLink Alexa 0.1.4
 
-Separates Windows-Plugin für HydroLink ab 0.17.2 (Plugin-API 1). Enthält eine Simulation für die Einrichtung auf dem Raspberry Pi 5 und einen Bus-Adapter für die gemeinsame VRTI-Steuerung im Threadmill-Modul.
+Separates Windows-Plugin für HydroLink ab 0.17.9 (Plugin-API 1). Enthält eine Simulation für die Einrichtung auf dem Raspberry Pi 5 und einen Bus-Adapter für die gemeinsame VRTI-Steuerung im Threadmill-Modul.
 
 ## Plugin auf dem Windows-PC starten
 
@@ -31,11 +31,13 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:48261/v1/ha/commands' -Method Post `
 
 `ha.allowed` und `skill.allowed` enthalten die exakten, einzeln freigegebenen Befehle. Es gibt keine Wildcards. `AutoWalkOn` und `AutoWalkOff` übersetzen zu `ToggleAutoWalk` mit `true` bzw. `false`. Wiederholungen setzen jeweils denselben Zustand. AutoWalk steuert Spielbewegung. Ein physischer Stopp ist ein eigener Befehl.
 
-`SetTargetSpeed` mit mehr als 0 km/h und `SetSpeedLimit` werden standardmäßig gesperrt, auch wenn sie in der Freigabeliste stehen. Für eine ausdrückliche Freigabe müssen der jeweilige Befehl und `allowPhysicalMotion: true` für denselben Kanal konfiguriert sein. Die Validierung begrenzt Eingaben für Band und Limit auf 0–6 km/h. `BeltStop` setzt Zielgeschwindigkeit 0 und erfordert nur seine eigene Befehlsfreigabe. Die mitgelieferten Routinen enthalten ausschließlich AutoWalk ein und aus.
+`BeltStart` braucht eine explizite Geschwindigkeit in km/h, seine eigene Freigabe und `allowPhysicalMotion: true` für denselben Kanal. Positive Zielgeschwindigkeiten und Änderungen des Bandlimits bleiben ebenfalls hinter der Bewegungsfreigabe. Der Modus `threadmill` nutzt HydroLinks gemeinsamen VRTI-Dienst. Schalte ihn erst nach der Einrichtung von VRTI unter **Threadmill** ein.
+
+Beispiel für einen ausdrücklich freigegebenen Startauftrag mit 1 km/h: `{"command":"BeltStart","payload":1.0}`. `BeltStop` erfordert nur seine eigene Befehlsfreigabe. Die mitgelieferten Home-Assistant-Routinen enthalten AutoWalk ein und aus. Die Einbindung des Startbefehls in einen Alexa-Sprachablauf erfolgt separat.
 
 ## Stand und Build
 
 - Der Build verwendet den MIT-lizenzierten SDK-Vertrag aus HydroLinks öffentlichem Repository. Das Installations-ZIP enthält das Plugin; der HydroLink-Host stellt seine eigene SDK-DLL bereit.
-- Die Testanbindung ist sofort konfigurierbar. Für das echte Band muss Threadmill den in [API.md](API.md) beschriebenen Bus-Vertrag bereitstellen. Erst dann `backend` auf `threadmill` ändern. Ein fehlender Adapter führt zu einem Timeout. Es gibt keinen automatischen Wechsel auf simulierte Ergebnisse.
+- Die Testanbindung ist sofort konfigurierbar. Für das echte Band VRTI über den Threadmill-Reiter verbinden und `backend` auf `threadmill` stellen. Details zur gemeinsamen Schnittstelle stehen in [API.md](API.md).
 - Build: `dotnet build Tests/Alexa.Tests.csproj -c Release -m:1`. Tests: `dotnet Tests/bin/Release/net8.0-windows/Alexa.Tests.dll --unit-only`. Ohne `--unit-only` kommt ein HTTP-Smoke-Test über Windows HTTP.sys dazu. Dieser benötigt eine Umgebung, die HTTP.sys-Listener zulässt.
-- Geprüft wurden Simulation, Wiederholbarkeit, Freigaben, Band-Sperre, Bus-Antwort und fehlende Bus-Antwort. HTTP.sys meldete in der Ausführungsumgebung einen ungültigen Handle. Der Test mit dem HydroLink-Host, deinem Pi, Alexa und dem realen Laufband steht aus.
+- Geprüft wurden Simulation, Wiederholbarkeit, Freigaben, Band-Sperre, VRTI-Antwort und abgelehnter Start ohne VRTI. HTTP.sys meldete in der Ausführungsumgebung einen ungültigen Handle. Der Test mit dem HydroLink-Host, deinem Pi, Alexa und dem realen Laufband steht aus.

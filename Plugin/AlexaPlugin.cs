@@ -217,7 +217,7 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
 
         var payload = Commands.Normalize(command.Command, command.Payload);
         if (!client.AllowPhysicalMotion &&
-            (definition.Vrti == "SetSpeedLimit" || definition.Vrti == "SetTargetSpeed" && payload.GetDouble() > 0))
+            (definition.Vrti is "Start" or "SetSpeedLimit" || definition.Vrti == "SetTargetSpeed" && payload.GetDouble() > 0))
             return (403, new { error = "physical_motion_locked" });
         var reply = await backend.Execute(channel, definition.Vrti, payload, token);
         int status = reply.status switch { "ok" => 200, "rejected" => 409, _ => 503 };

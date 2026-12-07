@@ -17,7 +17,8 @@
 | EventSubscribe, EventUnsubscribe | Array von VRTI-Eventnamen |
 | GetTreadmillState | leer |
 | SetTargetSpeed, SetSpeedLimit | 0–6 km/h |
-| BeltStop | leer, setzt Zielgeschwindigkeit auf 0 |
+| BeltStart | explizite Zielgeschwindigkeit 0,01–6 km/h, zusätzlich Bewegungsfreigabe erforderlich |
+| BeltStop | leer, stoppt das Band |
 | GetAutoWalkSettings | leer |
 | AutoWalkOn, AutoWalkOff | leer, setzt einen festen Boolean |
 | ToggleAutoWalk | Boolean, expliziter Zielzustand |
@@ -30,16 +31,14 @@
 | GetStatistics, ResetStatistics | leer |
 | GetHistoricMonthlyStats, GetHistoricDailyStats, GetHistoricSessions | Objekt mit `startTime` und `endTime` als Unix-Millisekunden, Start inklusiv, Ende exklusiv |
 
-Die Katalog-IDs entsprechen der [VRTI-Referenz](https://raphii.co/vrti/developer/websocket-api/command-reference/), ergänzt um drei feste Aliase. Subscribe und Unsubscribe bilden die Verwaltung der Abos ab. Asynchrone Events verbleiben bei Threadmill und dessen Datenbus, HTTP liefert pro Aufruf genau eine Antwort.
+Die Katalog-IDs entsprechen der [VRTI-Referenz](https://raphii.co/vrti/developer/websocket-api/command-reference/), ergänzt um vier zusätzliche Befehle. Subscribe und Unsubscribe bilden die Verwaltung der Abos ab. Asynchrone Events verbleiben bei Threadmill und dessen Datenbus, HTTP liefert pro Aufruf genau eine Antwort.
 
-## Gemeinsamer HydroLink-Bus für Threadmill
+## Gemeinsame VRTI-Schnittstelle ab HydroLink 0.17.9
 
-Das Plugin öffnet keine eigene VRTI-WebSocket-Verbindung. Dieses Bus-Protokoll ist der Integrationsvertrag für das Threadmill-Modul:
+Der Modus `threadmill` ruft `HydroLink.Sdk.Vrti.Execute` über den Prozessbus auf. Unter **Threadmill → VRTI verbinden** muss eine Verbindung bestehen. Das Plugin öffnet keinen eigenen VRTI-WebSocket.
 
-- Eingabe `threadmill/vrti/v1/request` mit Quelle `hydro.alexa` und `{id,channel,command,payload,expiresAt}`. `id` ist eine GUID, `channel` ist `ha` oder `skill`, `expiresAt` ein UTC-Zeitpunkt. Beispielbefehl nach Übersetzung: `command: "ToggleAutoWalk", payload: false`.
-- Threadmill verarbeitet Aufträge über seine gemeinsame VRTI-Schnittstelle. Der synchrone Bus-Handler stellt die Arbeit in eine begrenzte Warteschlange. Abgelaufene Aufträge vor Ausführung verwerfen. Ein doppeltes `id` niemals zweimal ausführen. Aufträge pro VRTI-Verbindung koordinieren und mit den lokalen Sicherheitsbedingungen des Threadmill-Moduls prüfen.
-- Antwort `threadmill/vrti/v1/reply` mit Quelle `threadmill` und `{id,status,data}`. `status` ist `ok`, `rejected` oder `unavailable`. Daten in `data` sind optional. Bei bestätigungsfähigen VRTI-Befehlen `ok` erst nach Bestätigung zurückgeben. Bei AutoWalk prüfen, dass der bestätigte Zustand dem übergebenen Boolean entspricht.
-- Event-Abos pro Kanal halten und ihre Vereinigungsmenge mit den Abos anderer Module zusammenführen. Empfangene Events bleiben im Threadmill-Modul. Bei `threadmill/vrti/v1/detach` mit Quelle `hydro.alexa` und `{channels:["ha","skill"]}` die Abos dieser Kanäle entfernen und ihre noch nicht gestarteten Aufträge verwerfen.
-- Der Plugin-Adapter wartet bis zu drei Sekunden auf die korrelierte Antwort. Er wiederholt keine Befehle automatisch. Falls Threadmill oder die VRTI-Verbindung fehlt, Zeitlimit oder `unavailable` zurückgeben.
+`BeltStart` ruft den separaten HydroLink-Befehl `Start` mit der expliziten km/h-Angabe auf. Der Kanal braucht sowohl `BeltStart` in `allowed` als auch `allowPhysicalMotion: true`. `BeltStop` ruft `Stop` auf und braucht nur seine eigene Freigabe. Unter HydroLink 0.17.9 wählt `SetTargetSpeed` bei stehendem Band das Tempo vor. Während der Fahrt kann es das Tempo ändern.
 
-Die Simulation ist unabhängig vom Bus und enthält keine Verbindung zu VRTI, keine echten Statistiken und keine Hardwarezustände.
+Ein erfolgreicher Schreibbefehl bestätigt die Annahme durch HydroLink. Den physisch gemeldeten Zustand separat mit `GetTreadmillState` prüfen. Lesebefehle warten bis zu drei Sekunden auf die über `refId` korrelierte VRTI-Antwort. Befehle werden nicht automatisch wiederholt.
+
+[VRTI-Schnittstelle in HydroLink](https://github.com/Hydroman-dot/VRC-HydroLink/blob/main/docs/VRTI-PLUGIN-API.md)

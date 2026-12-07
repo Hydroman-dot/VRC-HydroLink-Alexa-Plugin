@@ -13,7 +13,7 @@ internal interface IThreadmill : IDisposable
 
 internal sealed class BusThreadmill : IThreadmill
 {
-    private const string Root = "threadmill/vrti/v1";
+    private const string RawTopic = "provider/VRTI/raw";
     private readonly IDataBus bus;
     private readonly IDisposable subscription;
     private readonly ConcurrentDictionary<Guid, TaskCompletionSource<Reply>> pending = new();
@@ -21,23 +21,37 @@ internal sealed class BusThreadmill : IThreadmill
     public BusThreadmill(IDataBus bus)
     {
         this.bus = bus;
-        subscription = bus.Subscribe(Root + "/reply", Receive);
+        subscription = bus.Subscribe(RawTopic, Receive);
     }
 
     private void Receive(DataEvent evt)
     {
         var value = evt.Value;
-        if (evt.Topic != Root + "/reply" || evt.Source != "threadmill" ||
+        if (evt.Topic != RawTopic ||
             value.ValueKind != JsonValueKind.Object ||
-            !value.TryGetProperty("id", out var id) || id.ValueKind != JsonValueKind.String ||
+            !value.TryGetProperty("refId", out var id) || id.ValueKind != JsonValueKind.String ||
             !id.TryGetGuid(out var key) ||
-            !value.TryGetProperty("status", out var status) || status.ValueKind != JsonValueKind.String ||
-            status.GetString() is not ("ok" or "unavailable" or "rejected") ||
             !pending.TryGetValue(key, out var completion))
             return;
 
-        var data = value.TryGetProperty("data", out var result) ? result.Clone() : JsonSerializer.SerializeToElement<object?>(null);
-        completion.TrySetResult(new Reply(status.GetString()!, data));
+        if (!value.TryGetProperty("payload", out var result))
+            return;
+
+        JsonElement data;
+        if (result.ValueKind == JsonValueKind.String)
+        {
+            try
+            {
+                using var document = JsonDocument.Parse(result.GetString()!);
+                data = document.RootElement.Clone();
+            }
+            catch (JsonException) { return; }
+        }
+        else
+        {
+            data = result.Clone();
+        }
+        completion.TrySetResult(new Reply("ok", data));
     }
 
     public async Task<Reply> Execute(string channel, string command, JsonElement payload, CancellationToken token)
@@ -48,10 +62,18 @@ internal sealed class BusThreadmill : IThreadmill
         try
         {
             token.ThrowIfCancellationRequested();
-            bus.Publish(Root + "/request", new
+            string message;
+            try
             {
-                id, channel, command, payload, expiresAt = DateTimeOffset.UtcNow.AddSeconds(3)
-            }, "hydro.alexa");
+                message = Vrti.Execute(bus, command, payload.ValueKind == JsonValueKind.Null ? null : payload, id);
+            }
+            catch (InvalidOperationException ex)
+            {
+                return new Reply("rejected", JsonSerializer.SerializeToElement(new { message = ex.Message }));
+            }
+
+            if (!command.StartsWith("Get", StringComparison.Ordinal))
+                return new Reply("ok", JsonSerializer.SerializeToElement(new { message, acknowledgement = "hydrolink" }));
             return await completion.Task.WaitAsync(TimeSpan.FromSeconds(3), token);
         }
         finally
@@ -63,7 +85,6 @@ internal sealed class BusThreadmill : IThreadmill
     public void Dispose()
     {
         subscription.Dispose();
-        bus.Publish(Root + "/detach", new { channels = new[] { "ha", "skill" } }, "hydro.alexa");
     }
 }
 
@@ -90,7 +111,9 @@ internal sealed class MockThreadmill : IThreadmill
         {
             case "ToggleAutoWalk": autoWalk = payload.GetBoolean(); break;
             case "ToggleYawLock": yawLock = payload.ValueKind == JsonValueKind.Null ? !yawLock : payload.GetBoolean(); break;
-            case "SetTargetSpeed": speed = Math.Min(payload.GetDouble(), limit); break;
+            case "Start": speed = Math.Min(payload.GetDouble(), limit); break;
+            case "Stop": speed = 0; break;
+            case "SetTargetSpeed": if (speed > 0) speed = Math.Min(payload.GetDouble(), limit); break;
             case "SetSpeedLimit": limit = payload.GetDouble(); speed = Math.Min(speed, limit); break;
             case "SetAutoWalkSpeedMultiplier": multiplier = payload.GetDouble(); break;
             case "SetAutoWalkSpeedOffset": offset = payload.GetDouble(); break;
@@ -106,7 +129,7 @@ internal sealed class MockThreadmill : IThreadmill
 
         object? data = command switch
         {
-            "GetTreadmillState" or "SetTargetSpeed" or "SetSpeedLimit" => new { speed, limit, connected = false },
+            "GetTreadmillState" or "Start" or "Stop" or "SetTargetSpeed" or "SetSpeedLimit" => new { speed, limit, connected = false },
             "EventSubscribe" or "EventUnsubscribe" => subscriptions[channel].Order().ToArray(),
             "GetStatistics" or "ResetStatistics" => new { distanceKm = 0, steps = 0 },
             "GetHistoricMonthlyStats" or "GetHistoricDailyStats" or "GetHistoricSessions" => Array.Empty<object>(),

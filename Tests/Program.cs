@@ -49,24 +49,27 @@ using (var mock = new MockThreadmill())
 
 using (var adapter = new BusThreadmill(host))
 {
-    using var responder = host.Subscribe("threadmill/vrti/v1/request", evt =>
+    var authorized = new ClientSettings(haToken, ["BeltStart"], true);
+    var start = JsonSerializer.SerializeToUtf8Bytes(new { command = "BeltStart", payload = 1.0 });
+    Check((await VoiceServer.Dispatch(start, "ha", authorized with { AllowPhysicalMotion = false },
+        adapter, "threadmill", default)).Status == 403, "Start requires physical opt-in");
+    Check((await VoiceServer.Dispatch(start, "ha", authorized, adapter, "threadmill", default)).Status == 409,
+        "An unavailable Threadmill must reject start");
+    using var responder = host.Subscribe("vrti/command", evt =>
     {
         var request = evt.Value;
-        Check(request.GetProperty("channel").GetString() == "ha", "Caller channel must be preserved");
-        Check(request.GetProperty("command").GetString() == "ToggleAutoWalk", "Wrong VRTI mapping");
-        Check(!request.GetProperty("payload").GetBoolean(), "Expected explicit AutoWalk off");
-        host.Publish("threadmill/vrti/v1/reply",
-            new { id = request.GetProperty("id"), status = "ok", data = new { autoWalk = false } }, "threadmill");
+        var id = request.GetProperty("refId");
+        var command = request.GetProperty("command").GetString();
+        if (command == "Start")
+            Check(request.GetProperty("payload").GetDouble() == 1, "Start must use the explicit speed");
+        host.Publish("vrti/result/" + id.GetString(), new { ok = true, message = "sent" }, "vrti");
+        if (command == "GetTreadmillState")
+            host.Publish("provider/VRTI/raw", new { refId = id, payload = "{\"speed\":0}" }, "VRTI");
     });
-    Check((await adapter.Execute("ha", "ToggleAutoWalk", Commands.Normalize("AutoWalkOff", default), default)).status == "ok",
-        "Threadmill reply must be correlated");
-    responder.Dispose();
-    try
-    {
-        await adapter.Execute("ha", "ToggleAutoWalk", Commands.Normalize("AutoWalkOff", default), default);
-        throw new InvalidOperationException("Missing Threadmill response must time out");
-    }
-    catch (TimeoutException) { }
+    Check((await VoiceServer.Dispatch(start, "ha", authorized, adapter, "threadmill", default)).Status == 200,
+        "Opted-in start must go through the shared VRTI service");
+    var reply = await adapter.Execute("ha", "GetTreadmillState", JsonSerializer.SerializeToElement<object?>(null), default);
+    Check(reply.data.GetProperty("speed").GetInt32() == 0, "Correlated VRTI JSON payload must be decoded");
 }
 Console.WriteLine("Alexa policy, simulation and Threadmill bus checks passed.");
 if (args.Contains("--unit-only"))
@@ -126,17 +129,17 @@ try
     await using (var server = new VoiceServer(host, settingsPath))
     {
         await server.StartAsync(default);
-        using var responder = host.Subscribe("threadmill/vrti/v1/request", evt =>
+        using var responder = host.Subscribe("vrti/command", evt =>
         {
             var command = evt.Value;
             Check(command.GetProperty("command").GetString() == "ToggleAutoWalk", "shared command mapping");
             Check(!command.GetProperty("payload").GetBoolean(), "explicit disable argument");
-            host.Publish("threadmill/vrti/v1/reply",
-                new { id = command.GetProperty("id"), status = "ok", data = new { autoWalk = false } }, "threadmill");
+            host.Publish("vrti/result/" + command.GetProperty("refId").GetString(),
+                new { ok = true, message = "sent" }, "vrti");
         });
         await Call("ha", haToken, "AutoWalkOff", null, HttpStatusCode.OK);
         responder.Dispose();
-        await Call("ha", haToken, "AutoWalkOff", null, HttpStatusCode.GatewayTimeout);
+        await Call("ha", haToken, "AutoWalkOff", null, HttpStatusCode.Conflict);
     }
 
     Console.WriteLine("Alexa HTTP, policy, mock and Threadmill bus checks passed.");
