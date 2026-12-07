@@ -1,0 +1,7 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup><OutputType>Exe</OutputType></PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="../Plugin/HydroLink.Alexa.csproj" />
+    <ProjectReference Include="../Sdk/HydroLink.Sdk.csproj" />
+  </ItemGroup>
+</Project>

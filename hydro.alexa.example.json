@@ -1,0 +1,14 @@
+{
+  "port": 48261,
+  "backend": "mock",
+  "ha": {
+    "token": "HIER_64_HEXZEICHEN_EINTRAGEN",
+    "allowed": [
+      "AutoWalkOn",
+      "AutoWalkOff",
+      "GetAutoWalkSettings"
+    ],
+    "allowPhysicalMotion": false
+  },
+  "skill": null
+}

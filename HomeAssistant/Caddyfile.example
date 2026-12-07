@@ -1,0 +1,10 @@
+hydrolink.example.invalid:8443 {
+    tls internal
+    @ha path /v1/ha/commands
+    handle @ha {
+        reverse_proxy 127.0.0.1:48261 {
+            header_up Host 127.0.0.1:48261
+        }
+    }
+    respond 404
+}

@@ -1,0 +1,39 @@
+rest_command:
+  hydrolink_alexa_autowalk_on:
+    url: !secret hydrolink_alexa_ha_commands_url
+    method: POST
+    headers:
+      authorization: !secret hydrolink_alexa_ha_authorization
+    content_type: application/json
+    payload: '{"command":"AutoWalkOn"}'
+    timeout: 7
+
+  hydrolink_alexa_autowalk_off:
+    url: !secret hydrolink_alexa_ha_commands_url
+    method: POST
+    headers:
+      authorization: !secret hydrolink_alexa_ha_authorization
+    content_type: application/json
+    payload: '{"command":"AutoWalkOff"}'
+    timeout: 7
+
+script:
+  hydrolink_autowalk_ein:
+    alias: HydroLink AutoWalk ein
+    sequence:
+      - action: rest_command.hydrolink_alexa_autowalk_on
+        response_variable: hydrolink_reply
+      - if: "{{ hydrolink_reply.status != 200 }}"
+        then:
+          - stop: "HydroLink AutoWalk ein wurde nicht bestätigt"
+            error: true
+
+  hydrolink_autowalk_aus:
+    alias: HydroLink AutoWalk aus
+    sequence:
+      - action: rest_command.hydrolink_alexa_autowalk_off
+        response_variable: hydrolink_reply
+      - if: "{{ hydrolink_reply.status != 200 }}"
+        then:
+          - stop: "HydroLink AutoWalk aus wurde nicht bestätigt"
+            error: true
