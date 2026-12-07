@@ -1,0 +1,37 @@
+name: Publish plugin
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: Build and verify
+        shell: pwsh
+        run: |
+          dotnet build Tests/Alexa.Tests.csproj -c Release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          dotnet Tests/bin/Release/net8.0/Alexa.Tests.dll --unit-only
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Package and publish
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $output = 'Plugin/bin/Release/net8.0'
+          $manifest = Get-Content "$output/plugin.json" -Raw | ConvertFrom-Json
+          if ($manifest.gitHubRepository -cne $env:GITHUB_REPOSITORY) { throw 'Incorrect release repository' }
+          $assembly = $manifest.assembly
+          $deps = [IO.Path]::ChangeExtension($assembly, '.deps.json')
+          $zip = "$($manifest.id)-$($manifest.version).zip"
+          Compress-Archive -LiteralPath @("$output/$assembly", "$output/$deps", "$output/plugin.json") -DestinationPath $zip
+          $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          Set-Content -LiteralPath "$zip.sha256" -Encoding ascii -Value "$hash  $zip"
+          gh release create "v$($manifest.version)" $zip "$zip.sha256" --target $env:GITHUB_SHA --latest --title "HydroLink Alexa $($manifest.version)" --notes 'Installierbares HydroLink-Plugin mit GitHub-Updatekanal. Standardmodus: Simulation. Livebetrieb benötigt den Threadmill-Bus-Vertrag aus API.md. Physischer Bandstart ist standardmäßig gesperrt.'
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
