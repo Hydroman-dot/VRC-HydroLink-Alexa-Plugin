@@ -33,7 +33,7 @@ internal sealed record Settings(int Port, string Backend, ClientSettings? Ha, Cl
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
         var defaults = new Settings(48261, "mock",
             new ClientSettings(Convert.ToHexString(RandomNumberGenerator.GetBytes(32)),
-                ["AutoWalkOn", "AutoWalkOff", "GetAutoWalkSettings"]), null);
+                ["AutoWalkOn", "AutoWalkOff", "GetAutoWalkSettings", "BeltStart", "BeltStop"]), null);
         var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         try
         {
@@ -217,7 +217,7 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
 
         var payload = Commands.Normalize(command.Command, command.Payload);
         if (!client.AllowPhysicalMotion &&
-            (definition.Vrti is "Start" or "SetSpeedLimit" || definition.Vrti == "SetTargetSpeed" && payload.GetDouble() > 0))
+            (definition.Vrti == "SetSpeedLimit" || definition.Vrti == "SetTargetSpeed" && payload.GetDouble() > 0))
             return (403, new { error = "physical_motion_locked" });
         var reply = await backend.Execute(channel, definition.Vrti, payload, token);
         int status = reply.status switch { "ok" => 200, "rejected" => 409, _ => 503 };

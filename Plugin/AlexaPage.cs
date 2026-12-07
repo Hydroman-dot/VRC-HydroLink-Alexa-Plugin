@@ -31,7 +31,7 @@ internal sealed class AlexaPage : ScrollViewer
             Margin = new Thickness(0, 0, 0, 12)
         });
         panel.Children.Add(Text("Befehlsfreigaben und Home-Assistant-Zugangsdaten stehen in dieser Datei. Lade Änderungen über „Neu starten“ in der Plugin-Verwaltung."));
-        panel.Children.Add(Text("Ein Start des physischen Bands per Sprache ist standardmäßig gesperrt."));
+        panel.Children.Add(Text("Für Bandstart und Stopp kannst du BeltStart und BeltStop im Home-Assistant-Kanal freigeben."));
         Content = panel;
         Loaded += (_, _) =>
         {

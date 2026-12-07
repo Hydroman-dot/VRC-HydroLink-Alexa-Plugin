@@ -17,6 +17,24 @@ rest_command:
     payload: '{"command":"AutoWalkOff"}'
     timeout: 7
 
+  hydrolink_alexa_bandstart:
+    url: !secret hydrolink_alexa_ha_commands_url
+    method: POST
+    headers:
+      authorization: !secret hydrolink_alexa_ha_authorization
+    content_type: application/json
+    payload: '{"command":"BeltStart","payload":1.0}'
+    timeout: 7
+
+  hydrolink_alexa_bandstopp:
+    url: !secret hydrolink_alexa_ha_commands_url
+    method: POST
+    headers:
+      authorization: !secret hydrolink_alexa_ha_authorization
+    content_type: application/json
+    payload: '{"command":"BeltStop"}'
+    timeout: 7
+
 script:
   hydrolink_autowalk_ein:
     alias: HydroLink AutoWalk ein
@@ -36,4 +54,26 @@ script:
       - if: "{{ hydrolink_reply.status != 200 }}"
         then:
           - stop: "HydroLink AutoWalk aus wurde nicht bestätigt"
+            error: true
+
+  hydrolink_bandstart:
+    alias: HydroLink Laufband starten (1 km/h)
+    mode: single
+    sequence:
+      - action: rest_command.hydrolink_alexa_bandstart
+        response_variable: hydrolink_reply
+      - if: "{{ hydrolink_reply.status != 200 or hydrolink_reply.content is not mapping or hydrolink_reply.content.backend | default('') != 'threadmill' }}"
+        then:
+          - stop: "HydroLink hat den Befehl im Livebetrieb nicht bestätigt"
+            error: true
+
+  hydrolink_bandstopp:
+    alias: HydroLink Laufband stoppen
+    mode: single
+    sequence:
+      - action: rest_command.hydrolink_alexa_bandstopp
+        response_variable: hydrolink_reply
+      - if: "{{ hydrolink_reply.status != 200 or hydrolink_reply.content is not mapping or hydrolink_reply.content.backend | default('') != 'threadmill' }}"
+        then:
+          - stop: "HydroLink hat den Befehl im Livebetrieb nicht bestätigt"
             error: true

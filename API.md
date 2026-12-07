@@ -17,7 +17,7 @@
 | EventSubscribe, EventUnsubscribe | Array von VRTI-Eventnamen |
 | GetTreadmillState | leer |
 | SetTargetSpeed, SetSpeedLimit | 0–6 km/h |
-| BeltStart | explizite Zielgeschwindigkeit 0,01–6 km/h, zusätzlich Bewegungsfreigabe erforderlich |
+| BeltStart | explizite Zielgeschwindigkeit 0,01–6 km/h, Befehlsfreigabe erforderlich |
 | BeltStop | leer, stoppt das Band |
 | GetAutoWalkSettings | leer |
 | AutoWalkOn, AutoWalkOff | leer, setzt einen festen Boolean |
@@ -37,7 +37,7 @@ Die Katalog-IDs entsprechen der [VRTI-Referenz](https://raphii.co/vrti/developer
 
 Der Modus `threadmill` ruft `HydroLink.Sdk.Vrti.Execute` über den Prozessbus auf. Unter **Threadmill → VRTI verbinden** muss eine Verbindung bestehen. Das Plugin öffnet keinen eigenen VRTI-WebSocket.
 
-`BeltStart` ruft den separaten HydroLink-Befehl `Start` mit der expliziten km/h-Angabe auf. Der Kanal braucht sowohl `BeltStart` in `allowed` als auch `allowPhysicalMotion: true`. `BeltStop` ruft `Stop` auf und braucht nur seine eigene Freigabe. Unter HydroLink 0.17.9 wählt `SetTargetSpeed` bei stehendem Band das Tempo vor. Während der Fahrt kann es das Tempo ändern.
+`BeltStart` ruft den separaten HydroLink-Befehl `Start` mit der expliziten km/h-Angabe auf. Der Kanal braucht `BeltStart` in `allowed`. `allowPhysicalMotion` gilt für positive Zielgeschwindigkeitsänderungen und Bandlimitänderungen. `BeltStop` ruft `Stop` auf und braucht nur seine eigene Freigabe. Unter HydroLink 0.17.9 wählt `SetTargetSpeed` bei stehendem Band das Tempo vor. Während der Fahrt kann es das Tempo ändern.
 
 Ein erfolgreicher Schreibbefehl bestätigt die Annahme durch HydroLink. Den physisch gemeldeten Zustand separat mit `GetTreadmillState` prüfen. Lesebefehle warten bis zu drei Sekunden auf die über `refId` korrelierte VRTI-Antwort. Befehle werden nicht automatisch wiederholt.
 

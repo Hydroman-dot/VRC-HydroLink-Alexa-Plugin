@@ -1,6 +1,9 @@
 name: Publish plugin
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths: [Plugin/plugin.json]
 permissions:
   contents: write
 jobs:
@@ -33,5 +36,5 @@ jobs:
           Compress-Archive -LiteralPath @("$output/$assembly", "$output/$deps", "$output/plugin.json") -DestinationPath $zip
           $hash = (Get-FileHash $zip -Algorithm SHA256).Hash.ToLowerInvariant()
           Set-Content -LiteralPath "$zip.sha256" -Encoding ascii -Value "$hash  $zip"
-          gh release create "v$($manifest.version)" $zip "$zip.sha256" --target $env:GITHUB_SHA --latest --title "HydroLink Alexa $($manifest.version)" --notes 'Installierbares HydroLink-Plugin mit GitHub-Updatekanal. Standardmodus: Simulation. Livebetrieb benötigt den Threadmill-Bus-Vertrag aus API.md. Physischer Bandstart ist standardmäßig gesperrt.'
+          gh release create "v$($manifest.version)" $zip "$zip.sha256" --target $env:GITHUB_SHA --latest --title "HydroLink Alexa $($manifest.version)" --notes 'Installierbares HydroLink-Plugin mit GitHub-Updatekanal. Standardmodus: Simulation. Livebetrieb benötigt den Threadmill-Bus-Vertrag aus API.md. BeltStart und BeltStop sind für freigegebene Sprachkanäle verfügbar.'
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }

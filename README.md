@@ -1,4 +1,4 @@
-# HydroLink Alexa 0.1.5
+# HydroLink Alexa 0.1.6
 
 Separates Windows-Plugin für HydroLink (Plugin-API 1). Der Testmodus läuft ab 0.17.6. Livebetrieb benötigt die VRTI-Schnittstelle aus HydroLink 0.17.9. Der dortige Installer akzeptiert als Manifest-Mindestversion höchstens 0.17.6. Die tatsächliche Verfügbarkeit der VRTI-Schnittstelle wird beim Start des Livebetriebs geprüft.
 
@@ -31,9 +31,9 @@ Invoke-RestMethod -Uri 'http://127.0.0.1:48261/v1/ha/commands' -Method Post `
 
 `ha.allowed` und `skill.allowed` enthalten die exakten, einzeln freigegebenen Befehle. Es gibt keine Wildcards. `AutoWalkOn` und `AutoWalkOff` übersetzen zu `ToggleAutoWalk` mit `true` bzw. `false`. Wiederholungen setzen jeweils denselben Zustand. AutoWalk steuert Spielbewegung. Ein physischer Stopp ist ein eigener Befehl.
 
-`BeltStart` braucht eine explizite Geschwindigkeit in km/h, seine eigene Freigabe und `allowPhysicalMotion: true` für denselben Kanal. Positive Zielgeschwindigkeiten und Änderungen des Bandlimits bleiben ebenfalls hinter der Bewegungsfreigabe. Der Modus `threadmill` nutzt HydroLinks gemeinsamen VRTI-Dienst. Schalte ihn erst nach der Einrichtung von VRTI unter **Threadmill** ein.
+`BeltStart` braucht eine explizite Geschwindigkeit in km/h, `BeltStart` in `ha.allowed` oder `skill.allowed`. Positive Zielgeschwindigkeiten und Änderungen des Bandlimits bleiben ebenfalls hinter der Bewegungsfreigabe. Der Modus `threadmill` nutzt HydroLinks gemeinsamen VRTI-Dienst. Schalte ihn erst nach der Einrichtung von VRTI unter **Threadmill** ein.
 
-Beispiel für einen ausdrücklich freigegebenen Startauftrag mit 1 km/h: `{"command":"BeltStart","payload":1.0}`. `BeltStop` erfordert nur seine eigene Befehlsfreigabe. Die mitgelieferten Home-Assistant-Routinen enthalten AutoWalk ein und aus. Die Einbindung des Startbefehls in einen Alexa-Sprachablauf erfolgt separat.
+Beispiel für einen ausdrücklich freigegebenen Startauftrag mit 1 km/h: `{"command":"BeltStart","payload":1.0}`. `BeltStop` erfordert nur seine eigene Befehlsfreigabe. Die Home-Assistant-Vorlage enthält AutoWalk, einen Bandstart mit 1 km/h und einen Bandstopp. Bei einer vorhandenen Konfiguration `BeltStart` und `BeltStop` in `ha.allowed` ergänzen, den Modus auf `threadmill` setzen und das Plugin neu starten. Für Alexa das Skript über die vorhandene Alexa-Anbindung als Szene freigeben und mit einer eigenen Sprachphrase verknüpfen.
 
 ## Stand und Build
 
