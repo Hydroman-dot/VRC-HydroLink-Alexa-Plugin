@@ -23,7 +23,7 @@ public sealed class AlexaPlugin : IHydroLinkPlugin
 
 internal sealed record ClientSettings(string Token, string[] Allowed, bool AllowPhysicalMotion = false);
 
-internal sealed record Settings(int Port, string Backend, ClientSettings? Ha, ClientSettings? Skill)
+internal sealed record Settings(int Port, string Backend, ClientSettings? Ha, ClientSettings? Skill, BridgeOptions? Bridge = null)
 {
     internal static void CreateDefaultIfMissing(string path)
     {
@@ -80,6 +80,11 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
     private readonly HttpListener listener = new() { IgnoreWriteExceptions = true };
     private CancellationTokenSource? lifetime;
     private Task? worker;
+    private HttpsBridge? bridge;
+    private readonly SemaphoreSlim bridgeLock = new(1, 1);
+    internal string BridgeStatus => bridge is { } current
+        ? current.Status + Environment.NewLine + current.LastRequest : "HTTPS deaktiviert";
+    internal string BridgeDirectory => Path.Combine(Path.GetDirectoryName(Path.GetFullPath(ConfigurationPath))!, "HomeAssistantBridge");
     private Settings? settings;
     private IThreadmill? backend;
     public string Id => "hydro.alexa.http";
@@ -88,6 +93,73 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
         Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "VRC HydroLink", "hydro.alexa.json");
     internal (string Backend, int Port)? RunningEndpoint => listener.IsListening && settings is { } active
         ? (active.Backend, active.Port) : null;
+
+    internal Settings ReadPermissions() => Settings.Load(ConfigurationPath);
+
+    internal void SavePermissions(string channel, string[] allowed, bool allowPhysicalMotion)
+    {
+        var path = ConfigurationPath;
+        var saved = Settings.Load(path);
+        var client = (channel == "ha" ? saved.Ha : saved.Skill)
+            ?? throw new InvalidOperationException("Der Sprachkanal ist nicht eingerichtet.");
+        var updated = client with { Allowed = allowed, AllowPhysicalMotion = allowPhysicalMotion };
+        saved = channel == "ha" ? saved with { Ha = updated } : saved with { Skill = updated };
+        SaveSettings(path, saved);
+
+        if (Volatile.Read(ref settings) is { } active)
+            Volatile.Write(ref settings, channel == "ha"
+                ? active with { Ha = updated with { Token = active.Ha?.Token ?? updated.Token } }
+                : active with { Skill = updated with { Token = active.Skill?.Token ?? updated.Token } });
+    }
+
+    private static void SaveSettings(string path, Settings saved)
+    {
+        var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temporary, JsonSerializer.Serialize(saved, new JsonSerializerOptions(Json)
+            {
+                WriteIndented = true
+            }));
+            File.Move(temporary, path, overwrite: true);
+        }
+        finally
+        {
+            File.Delete(temporary);
+        }
+
+    }
+
+    internal async Task SaveBridge(BridgeOptions options)
+    {
+        options.Validate();
+        await bridgeLock.WaitAsync();
+        try
+        {
+            if (lifetime is null || lifetime.IsCancellationRequested || settings?.Ha is null)
+                throw new InvalidOperationException("Home-Assistant-Dienst ist inaktiv.");
+            SaveSettings(ConfigurationPath, Settings.Load(ConfigurationPath) with { Bridge = options });
+            if (bridge != null) await bridge.DisposeAsync();
+            bridge = new HttpsBridge(BridgeDirectory, settings.Port);
+            bridge.Start(options, lifetime.Token);
+        }
+        finally { bridgeLock.Release(); }
+    }
+
+    internal async Task<string> TestStatus()
+    {
+        if (settings?.Ha is not { } ha) return "Home Assistant ist inaktiv.";
+        using var http = new System.Net.Http.HttpClient(new System.Net.Http.HttpClientHandler
+            { UseProxy = false, AllowAutoRedirect = false }) { Timeout = TimeSpan.FromSeconds(6) };
+        http.DefaultRequestHeaders.Authorization = new("Bearer", ha.Token);
+        using var content = new System.Net.Http.StringContent("{\"command\":\"GetTreadmillState\"}", Encoding.UTF8, "application/json");
+        using var response = await http.PostAsync($"http://127.0.0.1:{settings.Port}/v1/ha/commands", content);
+        if (!response.IsSuccessStatusCode) return $"Lokale Statusabfrage: HTTP {(int)response.StatusCode}";
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        if (settings.Backend == "mock") return "Testmodus aktiv.";
+        return json.RootElement.GetProperty("result").GetProperty("data").TryGetProperty("connected", out var connected)
+            && connected.ValueKind == JsonValueKind.True ? "Laufband lokal verbunden." : "Keine bestätigte Laufbandverbindung.";
+    }
 
     public Task StartAsync(CancellationToken cancellationToken)
     {
@@ -102,6 +174,12 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
             listener.Start();
             lifetime = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             worker = Serve(lifetime.Token);
+            if (settings.Ha != null && settings.Bridge is { Enabled: true } options)
+            {
+                bridge = new HttpsBridge(BridgeDirectory, settings.Port);
+                try { bridge.Start(options, lifetime.Token); }
+                catch (InvalidDataException ex) { bridge.Status = ex.Message; }
+            }
         }
         catch
         {
@@ -165,8 +243,9 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
             await Send(ctx.Response, 404, new { error = "not_found" }, token);
             return;
         }
+        var active = Volatile.Read(ref settings)!;
         var channel = path[2];
-        var client = channel == "ha" ? settings!.Ha : settings!.Skill;
+        var client = channel == "ha" ? active.Ha : active.Skill;
         var authorization = request.Headers["Authorization"];
         if (client is null || authorization is null || !authorization.StartsWith("Bearer ", StringComparison.OrdinalIgnoreCase) ||
             !CryptographicOperations.FixedTimeEquals(Encoding.UTF8.GetBytes(authorization[7..]), Encoding.UTF8.GetBytes(client.Token)))
@@ -179,7 +258,7 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
         {
             await Send(ctx.Response, 200, new
             {
-                backend = settings!.Backend,
+                backend = active.Backend,
                 allowPhysicalMotion = client.AllowPhysicalMotion,
                 commands = Commands.Catalog.Keys.Select(id => new { id, allowed = client.Allowed.Contains(id) })
             }, token);
@@ -200,7 +279,7 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
 
         var bytes = new byte[(int)request.ContentLength64];
         await request.InputStream.ReadExactlyAsync(bytes, token);
-        var result = await Dispatch(bytes, channel, client, backend!, settings!.Backend, token);
+        var result = await Dispatch(bytes, channel, client, backend!, active.Backend, token);
         await Send(ctx.Response, result.Status, result.Body, token);
     }
 
@@ -217,7 +296,7 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
 
         var payload = Commands.Normalize(command.Command, command.Payload);
         if (!client.AllowPhysicalMotion &&
-            (definition.Vrti == "SetSpeedLimit" || definition.Vrti == "SetTargetSpeed" && payload.GetDouble() > 0))
+            (definition.Vrti is "Start" or "SetSpeedLimit" || definition.Vrti == "SetTargetSpeed" && payload.GetDouble() > 0))
             return (403, new { error = "physical_motion_locked" });
         var reply = await backend.Execute(channel, definition.Vrti, payload, token);
         int status = reply.status switch { "ok" => 200, "rejected" => 409, _ => 503 };
@@ -241,6 +320,9 @@ internal sealed class VoiceServer(IPluginContext host, string? configurationPath
         if (lifetime is not null)
         {
             await lifetime.CancelAsync();
+            await bridgeLock.WaitAsync();
+            try { if (bridge != null) await bridge.DisposeAsync(); }
+            finally { bridgeLock.Release(); }
             listener.Close();
             try { await worker!; }
             finally

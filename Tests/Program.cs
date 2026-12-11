@@ -49,10 +49,10 @@ using (var mock = new MockThreadmill())
 
 using (var adapter = new BusThreadmill(host))
 {
-    var authorized = new ClientSettings(haToken, ["BeltStart"]);
+    var authorized = new ClientSettings(haToken, ["BeltStart"], true);
     var start = JsonSerializer.SerializeToUtf8Bytes(new { command = "BeltStart", payload = 1.0 });
-    Check((await VoiceServer.Dispatch(start, "ha", authorized with { Allowed = [] },
-        adapter, "threadmill", default)).Status == 403, "Start requires its command permission");
+    Check((await VoiceServer.Dispatch(start, "ha", authorized with { AllowPhysicalMotion = false },
+        adapter, "threadmill", default)).Status == 403, "Start requires physical opt-in");
     Check((await VoiceServer.Dispatch(start, "ha", authorized, adapter, "threadmill", default)).Status == 409,
         "An unavailable Threadmill must reject start");
     using var responder = host.Subscribe("vrti/command", evt =>
@@ -67,11 +67,12 @@ using (var adapter = new BusThreadmill(host))
             host.Publish("provider/VRTI/raw", new { refId = id, payload = "{\"speed\":0}" }, "VRTI");
     });
     Check((await VoiceServer.Dispatch(start, "ha", authorized, adapter, "threadmill", default)).Status == 200,
-        "Start must reach the shared VRTI service without a second permission switch");
+        "Opted-in start must go through the shared VRTI service");
     var reply = await adapter.Execute("ha", "GetTreadmillState", JsonSerializer.SerializeToElement<object?>(null), default);
     Check(reply.data.GetProperty("speed").GetInt32() == 0, "Correlated VRTI JSON payload must be decoded");
 }
 Console.WriteLine("Alexa policy, simulation and Threadmill bus checks passed.");
+if (args.Contains("--bridge")) await BridgeChecks.Run();
 if (args.Contains("--unit-only"))
 {
     File.Delete(settingsPath);
